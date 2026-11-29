@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://vdo.ninja; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<!-- La sala y la contraseña quedan en sessionStorage de esta pestaña para poder recargar. En GitHub Pages, publicala en una cuenta sin otros proyectos que puedan abrirse en la misma pestaña. -->
+<title>Sala de espera</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --fg: #1b1f24; --muted: #5b6470; --card: #ffffff; --line: #d9dde3;
+    --accent: #1f6feb; --accent-fg: #ffffff; --warn: #9a6700;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1216; --fg: #e8ebef; --muted: #a2abb6; --card: #181c22; --line: #2b313a; --accent: #4c8dff; --accent-fg: #0b0d10; --warn: #e3b341; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  header { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 1.05rem; margin: 0; }
+  #status { margin: 0; color: var(--muted); font-size: .95rem; }
+  main { flex: 1; min-height: 0; display: grid; gap: 12px; padding: 12px 16px 16px; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); }
+  main.stage-only { grid-template-columns: minmax(0, 1fr); }
+  .pane { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .pane h2 { font-size: .85rem; font-weight: 600; margin: 0; padding: 6px 10px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  iframe { border: 0; width: 100%; flex: 1; min-height: 0; background: #000; }
+  #ret-pane[hidden] { display: none; }
+  #start { margin: auto; max-width: 520px; padding: 24px 16px; text-align: center; }
+  #start h2 { font-size: 1.4rem; margin: 0 0 8px; }
+  #start p { color: var(--muted); margin: 0 0 20px; }
+  #enter { font: inherit; font-weight: 600; padding: 12px 28px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+  #enter:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+  .error { color: var(--warn); }
+  @media (max-width: 760px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, 45vh) minmax(320px, 1fr); }
+    main.stage-only { grid-template-rows: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sala de espera</h1>
+  <p id="status" role="status"></p>
+</header>
+<section id="start">
+  <h2>Hola</h2>
+  <p id="intro">Vas a configurar tu cámara y tu micrófono. Mientras esperás, nadie te ve ni te escucha salvo el organizador. Cuando te admitan, vas a conversar con los demás.</p>
+  <button id="enter" type="button">Entrar</button>
+</section>
+<main id="main" hidden>
+  <section class="pane" id="ret-pane" aria-labelledby="ret-title">
+    <h2 id="ret-title">Lo que pasa en el escenario</h2>
+  </section>
+  <section class="pane" id="me-pane" aria-labelledby="me-title">
+    <h2 id="me-title">Vos</h2>
+  </section>
+</main>
+<script>
+// Página del invitado de STM.Ninja: el retorno del escenario (si lo hay) y el invitado en la espera de VDO.Ninja.
+// Los datos de la sala viajan en el fragmento (#), que el navegador no manda al servidor que aloja la página.
+// No se muestran ni se registran.
+(() => {
+  const vdo = "https://vdo.ninja/";
+  const id = /^[A-Za-z0-9_-]{1,80}$/;
+  // Al recargar, el fragmento ya no está en la barra: se recupera de esta pestaña (no se comparte con otras).
+  let saved = "";
+  try { saved = sessionStorage.getItem("stm-invitado") || ""; } catch {}
+  const params = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : saved);
+  const room = params.get("r");
+  const password = params.get("p");
+  const ret = params.get("ret");
+  const statusNode = document.getElementById("status");
+  const setStatus = (text) => { statusNode.textContent = text; };
+  const enter = document.getElementById("enter");
+  if (!room || !id.test(room) || !password || !id.test(password) || (ret !== null && !id.test(ret))) {
+    document.getElementById("intro").textContent = "El enlace está incompleto. Pedile al organizador un enlace nuevo.";
+    document.getElementById("intro").classList.add("error");
+    enter.hidden = true;
+    return;
+  }
+  // Borra los datos de la barra de direcciones para que no queden a la vista ni en una captura.
+  try { sessionStorage.setItem("stm-invitado", params.toString()); } catch {}
+  history.replaceState(null, "", location.pathname + location.search);
+
+  const link = (query) => { const url = new URL(vdo); url.search = new URLSearchParams(query); return url.href; };
+  let retFrame = null;
+  let meFrame = null;
+  let admitted = false;
+
+  function mount(pane, src, title, allow) {
+    const frame = document.createElement("iframe");
+    frame.title = title;
+    frame.allow = allow;
+    frame.referrerPolicy = "no-referrer";
+    frame.src = src;
+    document.getElementById(pane).append(frame);
+    return frame;
+  }
+
+  function showStage() {
+    if (!ret || admitted) return;
+    retFrame = mount("ret-pane", link({ view: ret, password, cleanoutput: "", noheader: "", proaudio: "" }), "Retorno del escenario", "autoplay");
+  }
+
+  function onAdmitted() {
+    admitted = true;
+    // Sin el retorno: en la sala en vivo se ve y se escucha a todos en directo, sin la demora de la transmisión.
+    retFrame?.remove();
+    retFrame = null;
+    document.getElementById("ret-pane").hidden = true;
+    document.getElementById("main").classList.add("stage-only");
+    document.getElementById("me-title").textContent = "Sala en vivo";
+    setStatus("Te admitieron. Si se corta, recargá la página: volvés a la sala en unos segundos.");
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.origin !== "https://vdo.ninja" || !meFrame || event.source !== meFrame.contentWindow) return;
+    const data = event.data;
+    if (data && typeof data === "object" && data.action === "transferred" && !admitted) onAdmitted();
+  });
+
+  enter.addEventListener("click", () => {
+    document.getElementById("start").hidden = true;
+    document.getElementById("main").hidden = false;
+    if (!ret) {
+      document.getElementById("ret-pane").hidden = true;
+      document.getElementById("main").classList.add("stage-only");
+    }
+    meFrame = mount("me-pane", link({ room, password, queue: "", permaid: "", sstype: "2", ssid: "" }), "Tu cámara y la sala",
+      "camera *; microphone *; display-capture *; autoplay *; fullscreen *");
+    showStage();
+    setStatus("Esperando a que el organizador te admita.");
+  });
+})();
+</script>
+</body>
+</html>
