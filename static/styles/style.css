@@ -596,6 +596,13 @@ blockquote:not(.biblia)::after {
 
 .donation-card p { flex-grow: 1; margin: 0 0 1.25rem; }
 .donation-link { align-self: flex-start; }
+.donation-card-featured { grid-column: 1 / -1; border-color: #c2a360; }
+.donation-alias { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.donation-alias-text { font-size: 1.1rem; }
+.donation-alias-text strong { color: #165c58; user-select: all; }
+.donation-alias button.donation-link { min-height: 44px; padding: 0.55rem 1rem !important; font-size: 0.85rem !important; cursor: pointer; }
+.donation-alias-status { margin-top: 0.5rem; color: #165c58; font-size: 0.9rem; }
+.donation-alias-status:empty { display: none; }
 .donation-external-notice { margin: 1rem 0 1.5rem; color: #59616b; font-size: 0.85rem; }
 .donation-message { padding-top: 1.5rem; border-top: 1px solid #d9cfb5; }
 .donation-message p { margin: 0; }

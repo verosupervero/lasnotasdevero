@@ -4,9 +4,18 @@
     <div class="donation-content">
       <h1>{{ .Title }}</h1>
       <div class="donation-options">
+        <div class="donation-card donation-card-featured">
+          <h2>Mercado Pago</h2>
+          <p>Para colaborar desde Argentina, directo y con el monto que quieras. Copiá el alias y hacé una transferencia desde Mercado Pago, tu banco o cualquier billetera virtual.</p>
+          <div class="donation-alias">
+            <span class="donation-alias-text">Alias: <strong id="donation-alias-value">vero.inge.elec</strong></span>
+            <button type="button" class="donation-link" id="donation-alias-copy">Copiar alias</button>
+          </div>
+          <span id="donation-alias-status" class="donation-alias-status" role="status"></span>
+        </div>
         <div class="donation-card">
           <h2>Cafecito</h2>
-          <p>Una opción para quienes quieran colaborar desde Argentina.</p>
+          <p>Para invitarme un cafecito simbólico y, si querés, dejarme un mensaje junto con tu aporte.</p>
           <a class="donation-link" href="https://cafecito.app/lasnotasdevero" target="_blank" rel="noopener noreferrer" aria-describedby="donation-external-notice">Donar con Cafecito</a>
         </div>
         <div class="donation-card">
@@ -15,9 +24,24 @@
           <a class="donation-link" href="https://www.paypal.com/donate/?hosted_button_id=56JWL5N3ZQRU4" target="_blank" rel="noopener noreferrer" aria-describedby="donation-external-notice">Donar con PayPal</a>
         </div>
       </div>
-      <p id="donation-external-notice" class="donation-external-notice">Los botones abren la plataforma elegida en una nueva pestaña.</p>
+      <p id="donation-external-notice" class="donation-external-notice">Los botones de Cafecito y PayPal abren la plataforma elegida en una nueva pestaña.</p>
       <div class="donation-message">{{ .Content }}</div>
     </div>
   </div>
 </main>
+<script>
+  (function () {
+    var value = document.getElementById('donation-alias-value');
+    var status = document.getElementById('donation-alias-status');
+    document.getElementById('donation-alias-copy').addEventListener('click', async function () {
+      try {
+        await navigator.clipboard.writeText(value.textContent);
+        status.textContent = '¡Alias copiado! Ya podés pegarlo en tu app.';
+      } catch (error) {
+        window.getSelection().selectAllChildren(value);
+        status.textContent = 'No se pudo copiar automáticamente. El alias quedó seleccionado para que lo copies.';
+      }
+    });
+  })();
+</script>
 {{ end }}
